@@ -1,0 +1,39 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9c3d0d4..5ddc23f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -196,6 +196,34 @@ if(MSVC)
+ 		${MSVC_DISABLED_WARNINGS_LIST})
+ 	string(REGEX REPLACE "[/-]W[1234][ ]?" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+ 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -MP -W4 ${MSVC_DISABLED_WARNINGS_STR}")
++
++	# /MDd /MP /Zi
++    # /MD /MP /Oi /Os /Gy /GL /Gw /fp:fast /GR- /GS-
++    add_compile_options(
++        $<$<CONFIG:Debug>:/MDd>
++        $<$<CONFIG:Debug>:/MP>
++        $<$<CONFIG:Debug>:/Zi>
++
++        $<$<CONFIG:Release>:/fp:fast>
++        $<$<CONFIG:Release>:/Gy>
++        $<$<CONFIG:Release>:/GL>
++        $<$<CONFIG:Release>:/Gw>
++        $<$<CONFIG:Release>:/MD>
++        $<$<CONFIG:Release>:/MP>
++        $<$<CONFIG:Release>:/Oi>
++        $<$<CONFIG:Release>:/Os>
++        $<$<CONFIG:Release>:/GR->
++        $<$<CONFIG:Release>:/GS->
++    )
++
++    # /LTCG /MANIFEST:NO /MERGE:_RDATA=.rdata /OPT:REF /OPT:ICF
++    add_link_options(
++        $<$<CONFIG:Release>:/LTCG>
++        $<$<CONFIG:Release>:/MANIFEST:NO>
++        $<$<CONFIG:Release>:/MERGE:_RDATA=.rdata>
++        $<$<CONFIG:Release>:/OPT:REF>
++        $<$<CONFIG:Release>:/OPT:ICF>
++    )
+ else()
+ 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall")
+ endif()

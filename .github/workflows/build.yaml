@@ -1,0 +1,100 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.isa }})
+    strategy:
+      fail-fast: false
+      matrix:
+        isa: [AVX2, AVX512]
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: cmd
+    env:
+      _CL_: /arch:${{ matrix.isa }}
+
+    steps:
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Set up Windows SDK
+        uses: emmettlu/setup-winsdk@v2
+        with:
+          version: 10.0.19041.0
+
+      - name: Set up MSVC
+        uses: emmettlu/setup-msvc@v2
+        with:
+          version: 143
+          spectre: true
+
+      - name: Check out build configuration
+        uses: actions/checkout@v6
+
+      - name: Checkout LibreSSL
+        uses: actions/checkout@v6
+        with:
+          repository: PowerShell/LibreSSL
+          ref: refs/tags/V4.0.0.0
+          path: libressl
+
+      - name: Apply build patches
+        working-directory: libressl
+        run: git apply ../patches/libressl-msvc-flags.patch
+
+      - name: Build LibreSSL
+        working-directory: libressl
+        run: |
+          cmake -S . -B build_nmake -G "NMake Makefiles" -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX="%GITHUB_WORKSPACE%\libressl-install" -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build build_nmake --config Release || exit /b 1
+          cmake --install build_nmake
+
+      - name: Archive LibreSSL
+        uses: actions/upload-artifact@v6
+        with:
+          if-no-files-found: error
+          name: libressl_${{ runner.os }}-${{ matrix.isa }}
+          path: |
+            ${{ github.workspace }}/libressl-install
+
+      - name: Checkout OpenSSH
+        uses: actions/checkout@v6
+        with:
+          repository: PowerShell/openssh-portable
+          ref: refs/tags/v9.8.3.0
+          path: openssh-portable
+
+      - name: Build
+        working-directory: ./openssh-portable/contrib/win32/openssh
+        run: |
+          msbuild Win32-OpenSSH.sln ^
+            /nologo ^
+            /t:Rebuild ^
+            /p:Platform=x64 ^
+            /p:PlatformToolset=%PlatformToolset% ^
+            /p:VCToolsVersion=%VCToolsVersion% ^
+            /p:VCToolsInstallDir=%VCToolsInstallDir% ^
+            /p:WindowsTargetPlatformVersion=%UCRTVersion% ^
+            /p:WholeProgramOptimization=true ^
+            /p:Optimization=MinSpace ^
+            /p:FunctionLevelLinking=true ^
+            /p:Configuration=Release
+
+      - name: Archive OpenSSH
+        uses: actions/upload-artifact@v6
+        with:
+          if-no-files-found: error
+          name: openssh_${{ runner.os }}-${{ matrix.isa }}
+          path: |
+            openssh-portable/bin/x64/Release/*.dll
+            openssh-portable/bin/x64/Release/*.exe
