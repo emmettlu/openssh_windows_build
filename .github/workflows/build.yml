@@ -91,6 +91,10 @@ jobs:
           ref: refs/tags/${{ env.PROJECT_VERSION }}
           path: ${{ env.PROJECT_PATH }}
 
+      - name: Restore noreturn declarations for MSVC
+        working-directory: ${{ env.PROJECT_PATH }}
+        run: git apply --ignore-space-change ../patches/msvc-noreturn.patch
+
       - name: Build
         working-directory: ${{ env.PROJECT_PATH }}/contrib/win32/openssh
         run: |

@@ -1,0 +1,47 @@
+diff --git a/log.h b/log.h
+index 8fe350b..d73fd23 100644
+--- a/log.h
++++ b/log.h
+@@ -65,17 +65,17 @@ LogLevel	log_level_number(char *);
+ const char *	log_level_name(LogLevel);
+
+ void	 set_log_handler(log_handler_fn *, void *);
+-void	 cleanup_exit(int) __attribute__((noreturn));
++__declspec(noreturn) void	 cleanup_exit(int) __attribute__((noreturn));
+
+ void	 sshlog(const char *, const char *, int, int,
+     LogLevel, const char *, const char *, ...)
+     __attribute__((format(printf, 7, 8)));
+ void	 sshlogv(const char *, const char *, int, int,
+     LogLevel, const char *, const char *, va_list);
+-void	 sshlogdie(const char *, const char *, int, int,
++__declspec(noreturn) void	 sshlogdie(const char *, const char *, int, int,
+     LogLevel, const char *, const char *, ...) __attribute__((noreturn))
+     __attribute__((format(printf, 7, 8)));
+-void	 sshfatal(const char *, const char *, int, int,
++__declspec(noreturn) void	 sshfatal(const char *, const char *, int, int,
+     LogLevel, const char *, const char *, ...) __attribute__((noreturn))
+     __attribute__((format(printf, 7, 8)));
+ void	 sshlogdirect(LogLevel, int, const char *, ...)
+diff --git a/packet.h b/packet.h
+index 5ab1f40..92efd24 100644
+--- a/packet.h
++++ b/packet.h
+@@ -130,7 +130,7 @@ int	 ssh_packet_process_read(struct ssh *, int);
+ int      ssh_packet_read_seqnr(struct ssh *, u_char *, u_int32_t *seqnr_p);
+ int      ssh_packet_read_poll_seqnr(struct ssh *, u_char *, u_int32_t *seqnr_p);
+
+-void     ssh_packet_disconnect(struct ssh *, const char *fmt, ...)
++__declspec(noreturn) void     ssh_packet_disconnect(struct ssh *, const char *fmt, ...)
+ 	__attribute__((format(printf, 2, 3)))
+ 	__attribute__((noreturn));
+ void     ssh_packet_send_debug(struct ssh *, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+@@ -177,7 +177,7 @@ int	sshpkt_send(struct ssh *ssh);
+ int     sshpkt_disconnect(struct ssh *, const char *fmt, ...)
+ 	    __attribute__((format(printf, 2, 3)));
+ int	sshpkt_add_padding(struct ssh *, u_char);
+-void	sshpkt_fatal(struct ssh *ssh, int r, const char *fmt, ...)
++__declspec(noreturn) void	sshpkt_fatal(struct ssh *ssh, int r, const char *fmt, ...)
+ 	    __attribute__((format(printf, 3, 4)))
+ 	    __attribute__((noreturn));
+ int	sshpkt_msg_ignore(struct ssh *, u_int);
