@@ -19,9 +19,21 @@ jobs:
       run:
         shell: cmd
     env:
-      _CL_: /arch:${{ matrix.isa }}
+      _CL_: /arch:${{ matrix.isa }} /Os
+      PROJECT_REPOSITORY: PowerShell/openssh-portable
+      PROJECT_VERSION: v9.8.3.0
+      PROJECT_PATH: openssh-portable
+      PROJECT_BIN: openssh
 
     steps:
+      - name: Enable long paths
+        run: |
+          git config --system core.longpaths true || exit /b 1
+          reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+
+      - name: Check out build configuration
+        uses: actions/checkout@v6
+
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v3
         with:
@@ -33,15 +45,13 @@ jobs:
           version: 10.0.19041.0
 
       - name: Set up MSVC
-        uses: emmettlu/setup-msvc@v2
+        uses: emmettlu/setup-msvc@v3
         with:
           version: 143
+          prefer-size: true
           spectre: true
 
-      - name: Check out build configuration
-        uses: actions/checkout@v6
-
-      - name: Checkout LibreSSL
+      - name: Check out LibreSSL
         uses: actions/checkout@v6
         with:
           repository: PowerShell/LibreSSL
@@ -59,42 +69,57 @@ jobs:
           cmake --build build_nmake --config Release || exit /b 1
           cmake --install build_nmake
 
-      - name: Archive LibreSSL
-        uses: actions/upload-artifact@v6
+      - name: Verify LibreSSL
+        uses: emmettlu/setup-msvc/verify@v3
+        with:
+          files: |
+            libressl-install/bin/openssl.exe
+            libressl-install/bin/*.dll
+
+      - name: Upload LibreSSL
+        uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
           name: libressl_${{ runner.os }}-${{ matrix.isa }}
           path: |
             ${{ github.workspace }}/libressl-install
 
-      - name: Checkout OpenSSH
+      - name: Check out ${{ env.PROJECT_PATH }}
         uses: actions/checkout@v6
         with:
-          repository: PowerShell/openssh-portable
-          ref: refs/tags/v9.8.3.0
-          path: openssh-portable
+          repository: ${{ env.PROJECT_REPOSITORY }}
+          ref: refs/tags/${{ env.PROJECT_VERSION }}
+          path: ${{ env.PROJECT_PATH }}
 
       - name: Build
-        working-directory: ./openssh-portable/contrib/win32/openssh
+        working-directory: ${{ env.PROJECT_PATH }}/contrib/win32/openssh
         run: |
           msbuild Win32-OpenSSH.sln ^
             /nologo ^
             /t:Rebuild ^
             /p:Platform=x64 ^
+            /p:CLToolPath="%FILTERED_TOOLS%\x64" ^
             /p:PlatformToolset=%PlatformToolset% ^
             /p:VCToolsVersion=%VCToolsVersion% ^
             /p:VCToolsInstallDir=%VCToolsInstallDir% ^
             /p:WindowsTargetPlatformVersion=%UCRTVersion% ^
             /p:WholeProgramOptimization=true ^
-            /p:Optimization=MinSpace ^
+            /p:FavorSizeOrSpeed=Size ^
             /p:FunctionLevelLinking=true ^
             /p:Configuration=Release
 
-      - name: Archive OpenSSH
-        uses: actions/upload-artifact@v6
+      - name: Verify binaries
+        uses: emmettlu/setup-msvc/verify@v3
+        with:
+          files: |
+            ${{ env.PROJECT_PATH }}/bin/x64/Release/ssh.exe
+            ${{ env.PROJECT_PATH }}/bin/x64/Release/*.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
-          name: openssh_${{ runner.os }}-${{ matrix.isa }}
+          name: ${{ env.PROJECT_BIN }}_${{ runner.os }}-${{ matrix.isa }}
           path: |
-            openssh-portable/bin/x64/Release/*.dll
-            openssh-portable/bin/x64/Release/*.exe
+            ${{ env.PROJECT_PATH }}/bin/x64/Release/*.dll
+            ${{ env.PROJECT_PATH }}/bin/x64/Release/*.exe
