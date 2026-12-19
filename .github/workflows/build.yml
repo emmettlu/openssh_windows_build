@@ -49,6 +49,7 @@ jobs:
         with:
           version: 143
           prefer-size: true
+          release: true
           spectre: true
 
       - name: Check out LibreSSL
